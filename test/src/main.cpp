@@ -185,7 +185,8 @@ static int usage()
     "\t-n | --passes <count>      - number of test pasess\n"
     "\t-q | --quality <value>     - jpeg quality [1..100]\n"
     "\t--force-int32              - force using int32 simd\n"
-    "\t--max-simd-bits            - max width form simd in bits\n"
+    "\t--max-simd-bits            - max width for simd in bits for all stages\n"
+    "\t--max-buffer-simd-bits     - max width for simd in bits for encoding buffer ops\n"
     "\t--[no-]optimize-averaging  - enable/disable optimization of component averaging\n"
   );
 
@@ -207,6 +208,7 @@ static bool getOptionIntValue(int argc, char* argv[], int index, int& value)
 static bool parseArgs(int argc, char* argv[])
 {
   int maxSimdBits = 0x7fffffff;
+  int maxBufferSimdBits = 0x7fffffff;
 
   for(int i = 1; i < argc; i++)
   {
@@ -235,6 +237,11 @@ static bool parseArgs(int argc, char* argv[])
         if (!getOptionIntValue(argc, argv, i++, maxSimdBits))
           return false;
       }
+      else if (arg == "--max-buffer-simd-bits")
+      {
+        if (!getOptionIntValue(argc, argv, i++, maxBufferSimdBits))
+          return false;
+      }
       else if (arg == "--optimize-averaging")
         encodingOptions.m_averageInRgbSpace = true;
       else if (arg == "--no-optimize-averaging")
@@ -249,8 +256,8 @@ static bool parseArgs(int argc, char* argv[])
       srcImagePath = argv[i];
   }
 
-  encodingOptions.m_encoderBufferMaxInt16SimdLength = std::max(maxSimdBits / 16, 1);
-  encodingOptions.m_encoderBufferMaxInt32SimdLength = std::max(maxSimdBits / 32, 1);
+  encodingOptions.m_encoderBufferMaxInt16SimdLength = std::max(std::min(maxSimdBits, maxBufferSimdBits) / 16, 1);
+  encodingOptions.m_encoderBufferMaxInt32SimdLength = std::max(std::min(maxSimdBits, maxBufferSimdBits) / 32, 1);
   encodingOptions.m_huffmanEncoderMaxSimdLength = std::max(maxSimdBits / 16, 1);
   encodingOptions.m_byteStuffingMaxSimdLength = std::max(maxSimdBits / 8, 1);
 

@@ -60,6 +60,100 @@ FORCE_INLINE uint64_t getAcMask<8>(const int16_t* block, int16_t* dst)
 }
 
 template <>
+FORCE_INLINE static uint64_t extract8BitAc<16>(const int16_t* block, int8_t* ac8bit)
+{
+  typedef Platform::Cpu::SIMD<int16_t, 8> Simd16;
+  typedef Platform::Cpu::SIMD<int8_t, 16> Simd8;
+
+  Simd16::Type w0mask = Simd16::Type::create(0, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff);
+  Simd16::Type w0 = Simd16::load(block) & w0mask, w1 = Simd16::load(block + 8), w2 = Simd16::load(block + 16), w3 = Simd16::load(block + 24);
+  Simd16::Type w4 = Simd16::load(block + 32), w5 = Simd16::load(block + 40), w6 = Simd16::load(block + 48), w7 = Simd16::load(block + 56);
+  bool all8bit = (((Simd16::abs(w0) | Simd16::abs(w1) | Simd16::abs(w2) | Simd16::abs(w3) | Simd16::abs(w4) | Simd16::abs(w5) | Simd16::abs(w6) | Simd16::abs(w7)) & 
+    Simd16::populate((int16_t)0xff80)) == Simd16::zero()).allTrue();
+  if (!all8bit)
+    return 0xffffffffffffffffull;
+
+  Simd8::Type t0 = Simd16::create4BitKeyInt8LookupTable(w0.onesComplement(), w1.onesComplement()), t1 = Simd16::create4BitKeyInt8LookupTable(w2.onesComplement(), w3.onesComplement());
+  Simd8::Type t2 = Simd16::create4BitKeyInt8LookupTable(w4.onesComplement(), w5.onesComplement()), t3 = Simd16::create4BitKeyInt8LookupTable(w6.onesComplement(), w7.onesComplement());
+
+  uint64_t mask0 = lookup8BitAc<16, 0x7>(Simd8::Type::create(1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12), t0, t1, t2, t3, ac8bit);
+  uint64_t mask1 = lookup8BitAc<16>(Simd8::Type::create(19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35), t0, t1, t2, t3, ac8bit + 16);
+  uint64_t mask2 = lookup8BitAc<16>(Simd8::Type::create(42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58), t0, t1, t2, t3, ac8bit + 32);
+  uint64_t mask3 = lookup8BitAc<16, 0xe>(Simd8::Type::create(59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63, 0), t0, t1, t2, t3, ac8bit + 48);
+
+  return ~(mask0 | (mask1 << 16) | (mask2 << 32) | (mask3 << 48));
+}
+
+static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcBitsAndMask(Platform::Cpu::SIMD<int8_t, 16>::Type indices,
+  Platform::Cpu::SIMD<int8_t, 16>::Type ac0, Platform::Cpu::SIMD<int8_t, 16>::Type ac1, int8_t* maskedac)
+{
+  typedef Platform::Cpu::SIMD<int8_t, 16> Simd;
+
+  Simd::Type highBitMask = Simd::populate((int8_t)0xf0);
+  Simd::Type highBits = indices & highBitMask;
+
+  Simd::Type aci = Simd::lookup4BitKeyValues(indices, ac0) & (highBits == Simd::zero()).mask();
+  aci |= Simd::lookup4BitKeyValues(indices, ac1) & (highBits == Simd::populate(0x10)).mask();
+  return lookupAcBitsAndMask<16>(aci, maskedac, highBitMask);
+}
+
+template <>
+static void lookupAcCodeIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType* indices, const int8_t* ac01,
+  const Platform::Cpu::SIMD<int8_t, 16>::NativeType* zeroes, int8_t* codeIndices, int8_t* maskedac)
+{
+  typedef Platform::Cpu::SIMD<int8_t, 16> Simd;
+
+  Simd::Type ac0 = Simd::load(ac01), ac1 = Simd::load(ac01 + 16);
+  Simd::Type acbits0 = lookupAcBitsAndMask(indices[0], ac0, ac1, maskedac);
+  (acbits0 | (Simd::Type{zeroes[0]} << 4)).store(codeIndices);
+  Simd::Type acbits1 = lookupAcBitsAndMask(indices[1], ac0, ac1, maskedac + 16);
+  (acbits1 | (Simd::Type{zeroes[1]} << 4)).store(codeIndices + 16);
+}
+
+template <>
+static void lookupAcCodeLowIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType* indices, const int8_t* ac,
+  const Platform::Cpu::SIMD<int8_t, 16>::NativeType* zeroes, int8_t* codeIndices, int8_t* maskedac)
+{
+  typedef Platform::Cpu::SIMD<int8_t, 16> Simd;
+
+  Simd::Type ac0 = Simd::load(ac), ac1 = Simd::load(ac + 16), ac2 = Simd::load(ac + 32), ac3 = Simd::load(ac + 48);
+  Simd::Type highBitMask = Simd::populate((int8_t)0xf0);
+
+  for(int i = 0; i < 2; i++)
+  {
+    Simd::Type highBits = Simd::Type{indices[i]} & highBitMask;
+    Simd::Type aci = Simd::lookup4BitKeyValues(indices[i], ac0) & (highBits == Simd::zero()).mask();
+    aci |= Simd::lookup4BitKeyValues(indices[i], ac1) & (highBits == Simd::populate(0x10)).mask();
+    if (!(highBits < Simd::populate(0x20)).allTrue())
+    {
+      aci |= Simd::lookup4BitKeyValues(indices[i], ac2) & (highBits == Simd::populate(0x20)).mask();
+      aci |= Simd::lookup4BitKeyValues(indices[i], ac3) & (highBits == Simd::populate(0x30)).mask();
+    }
+    Simd::Type acbits = lookupAcBitsAndMask<16>(aci, maskedac + i * 16, highBitMask);
+    (acbits | (Simd::Type{zeroes[i]} << 4)).store(codeIndices + i * 16);
+  }
+}
+
+template <>
+static void lookupAcCodeHighIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType* indices, const int8_t* ac,
+  const Platform::Cpu::SIMD<int8_t, 16>::NativeType* zeroes, int8_t* codeIndices, int8_t* maskedac)
+{
+  typedef Platform::Cpu::SIMD<int8_t, 16> Simd;
+
+  Simd::Type ac2 = Simd::load(ac + 32), ac3 = Simd::load(ac + 48);
+  Simd::Type highBitMask = Simd::populate((int8_t)0xf0);
+  for (int i = 2; i < 4; i++)
+  {
+    Simd::Type highBits = Simd::Type{indices[i]} & highBitMask;
+    Simd::Type aci = Simd::lookup4BitKeyValues(indices[i], ac2) & (highBits == Simd::populate(0x20)).mask();
+    aci |= Simd::lookup4BitKeyValues(indices[i], ac3) & (highBits == Simd::populate(0x30)).mask();
+
+    Simd::Type acbits = lookupAcBitsAndMask<16>(aci, maskedac + i*16, highBitMask);
+    (acbits | (Simd::Type{zeroes[i]} << 4)).store(codeIndices + i*16);
+  }
+}
+
+template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<8>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
   const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
@@ -75,6 +169,16 @@ int64_t HuffmanEncoder::encodeBlocksImplementation<8>(const int16_t*, const int*
   assert(false);
   return 0;
 }
+
+template <>
+static uint64_t extract8BitAc<16>(const int16_t*, int8_t*)
+{
+  return 0xffffffffffffffffull;
+}
+
+template<> static void lookupAcCodeIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, int8_t*, int8_t*) {}
+template<> static void lookupAcCodeLowIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, int8_t*, int8_t*) {}
+template<> static void lookupAcCodeHighIndices<16>(const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 16>::NativeType*, int8_t*, int8_t*) {}
 
 #endif // defined(PLATFORM_CPU_FEATURE_INT16x16)
 

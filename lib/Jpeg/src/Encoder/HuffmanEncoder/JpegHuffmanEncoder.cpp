@@ -3,6 +3,10 @@
 #include "JpegByteStuffingTemplates.h"
 #include "JpegHuffmanEncoderTemplates.h"
 
+#if defined(COLLECT_BLOCK_STATISITICS)
+BlockStatistics blockStatistics;
+#endif
+
 namespace Jpeg
 {
 
@@ -479,6 +483,16 @@ FORCE_INLINE uint64_t getAcMask<1>(const int16_t* block, int16_t* dst)
          wordMask<21, 34, 37, 47>(wblock[12]) | wordMask<50, 56, 59, 61>(wblock[13]) |
          wordMask<35, 36, 48, 49>(wblock[14]) | wordMask<57, 58, 62, 63>(wblock[15]);
 }
+
+template <>
+static uint64_t extract8BitAc<2>(const int16_t*, int8_t*)
+{
+  return 0xffffffffffffffffull;
+}
+
+template <> static void lookupAcCodeIndices<2>(const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, int8_t*, int8_t*) {}
+template <> static void lookupAcCodeLowIndices<2>(const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, int8_t*, int8_t*) {}
+template <> static void lookupAcCodeHighIndices<2>(const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, const int8_t*, const Platform::Cpu::SIMD<int8_t, 2>::NativeType*, int8_t*, int8_t*) {}
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
