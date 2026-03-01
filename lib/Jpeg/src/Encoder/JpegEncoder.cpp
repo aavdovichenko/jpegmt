@@ -123,7 +123,8 @@ FORCE_INLINE void encodeComponent(const EncoderBuffer::MetaData::Component& comp
 }
 #endif
 
-bool Encoder::encode(const EncoderBuffer::MetaData& encoderBufferMetaData, BitBuffer& compressionBuffer, std::vector<int>& prevComponentDc, const int16_t (*blocks)[Dct::BlockSize2], int count, const HuffmanEncoderOptions& options) const
+bool Encoder::encode(const EncoderBuffer::MetaData& encoderBufferMetaData, BitBuffer& compressionBuffer, std::vector<int>& prevComponentDc, const int16_t (*blocks)[Dct::BlockSize2], int count,
+  const HuffmanEncoderOptions& options, int quality) const
 {
   int* prevDc = prevComponentDc.data();
 
@@ -141,7 +142,7 @@ bool Encoder::encode(const EncoderBuffer::MetaData& encoderBufferMetaData, BitBu
       return false;
 
     compressionBuffer.m_bitCount = HuffmanEncoder::encode(blocks[0], mcuComponents, encoderBufferMetaData.m_mcuBlockCount, encoders, encoderIndices, prevDc, mcuCount,
-      compressionBuffer.m_bits, compressionBuffer.m_bitCount, compressionBuffer.m_wordsAllocated, options);
+      compressionBuffer.m_bits, compressionBuffer.m_bitCount, compressionBuffer.m_wordsAllocated, options, quality);
   }
 #else
   const std::vector<EncoderBuffer::MetaData::Component>& components = encoderBufferMetaData.m_components;

@@ -273,7 +273,7 @@ bool Writer::compressAndWrite(const ImageMetaData& imageMetaData, const uint8_t*
   int bufferCount = encoderBufferMetaData.computeImageBufferCount(imageMetaData.m_size, bufferSimdBlocks);
   alignas(32) Encoder encoder(
     std::vector<QuantizationTable>{m_luminanceQuantizationTable, m_chrominanceQuantizationTable}, componentQuantizationTableIndices,
-    std::vector<HuffmanEncoder>{{m_luminanceDcHuffmanTable, m_luminanceAcHuffmanTable}, {m_chrominanceDcHuffmanTable, m_chrominanceAcHuffmanTable}},
+    std::vector<HuffmanEncoder>{{m_luminanceDcHuffmanTable, m_luminanceAcHuffmanTable, m_quality}, {m_chrominanceDcHuffmanTable, m_chrominanceAcHuffmanTable, m_quality}},
     componentHuffmanEncoderIndices);
 
   int nThreads = m_threadPool ? m_threadPool->computeThreadCount(bufferCount) : 1;
@@ -335,7 +335,7 @@ bool Writer::compressAndWrite(const ImageMetaData& imageMetaData, const uint8_t*
         assert(count == bufferMcuCount);
         encoder.quantize(encoderBuffer, imageMetaData, pixels, mcuIndices, quantized, count, options);
         encoder.optimizeDummyBlocks(encoderBufferMetaData, imageSize, imageSizeInMcu, mcuIndices, quantized, count);
-        encoder.encode(encoderBufferMetaData, compressionBuffer, lastDc, quantized, count, huffmanEncoderOptions);
+        encoder.encode(encoderBufferMetaData, compressionBuffer, lastDc, quantized, count, huffmanEncoderOptions, m_quality);
       }
 
       LastBufferInfo& lastBufferInfo = threadLastBufferInfo[threadIndex];
@@ -349,7 +349,7 @@ bool Writer::compressAndWrite(const ImageMetaData& imageMetaData, const uint8_t*
         lastBufferInfo.computed = true;
       }
       lastBufferInfo.mutex.unlock();
-      encoder.encode(encoderBufferMetaData, compressionBuffer, lastDc, lastBufferQuantized, encoderBuffer.getBufferMcuIndices(imageSizeInMcu, (int)i1, nullptr), huffmanEncoderOptions);
+      encoder.encode(encoderBufferMetaData, compressionBuffer, lastDc, lastBufferQuantized, encoderBuffer.getBufferMcuIndices(imageSizeInMcu, (int)i1, nullptr), huffmanEncoderOptions, m_quality);
     };
 
   if (m_threadPool && nThreads > 1)
