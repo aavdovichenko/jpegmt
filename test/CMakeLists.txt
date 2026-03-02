@@ -39,7 +39,7 @@ endif()
 
 add_executable(jpegtest ${TEST_SOURCES})
 
-target_link_libraries(jpegtest jpegmt helper) 
+target_link_libraries(jpegtest jpegmt) 
 
 if(JPEG_FOUND)
     target_link_libraries(jpegtest JPEG::JPEG) 
