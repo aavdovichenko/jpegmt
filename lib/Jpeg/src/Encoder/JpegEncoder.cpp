@@ -100,14 +100,6 @@ void Encoder::optimizeDummyBlocks(const EncoderBuffer::MetaData& encoderBufferMe
   }
 }
 
-#ifndef FORCE_INLINE
-#ifdef Q_CC_MSVC
-#define FORCE_INLINE __forceinline
-#else
-#define FORCE_INLINE inline
-#endif
-#endif
-
 #if 0
 template<int BlockCount>
 FORCE_INLINE void encodeComponent(const EncoderBuffer::MetaData::Component& component, const HuffmanEncoder& huffmanEncoder, int& prevComponentDc, const int16_t(*blocks)[Dct::BlockSize2], Encoder::BitBuffer& compressionBuffer)

@@ -60,9 +60,9 @@ public:
     };
     alignas(32) Item m_items[TableSize] = {};
     alignas(32) int8_t m_lowQCodeSize[4][32] = {};
-    alignas(32) int8_t m_lowQCode[4][4][32] = {};
+    alignas(32) int8_t m_lowQCode[4][3][32] = {};
     alignas(32) int8_t m_highQCodeSize[8][32] = {};
-    alignas(32) int8_t m_highQCode[4][4][32] = {};
+    alignas(32) int8_t m_highQCode[8][3][32] = {};
 
     void setCode(int index, uint32_t code, int32_t size)
     {
