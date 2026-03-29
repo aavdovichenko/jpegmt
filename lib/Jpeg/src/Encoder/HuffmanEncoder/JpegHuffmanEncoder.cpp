@@ -529,8 +529,8 @@ static int lookupAcHuffmanCodes<2>(const Platform::Cpu::SIMD<int8_t, 2>::Type, i
   return 0;
 }
 
-template<> static int lookupAcHuffmanCodeSizes<2, 6>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*) { return 0; }
-template<> static int lookupAcHuffmanCodeSizes<2, 7>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*) { return 0; }
+template<> static int lookupAcHuffmanCodeSizes<2, 6>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
+template<> static int lookupAcHuffmanCodeSizes<2, 7>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::Low>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
