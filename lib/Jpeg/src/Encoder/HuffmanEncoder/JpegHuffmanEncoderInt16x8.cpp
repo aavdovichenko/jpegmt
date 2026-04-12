@@ -88,7 +88,7 @@ FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues(Platfor
   Platform::Cpu::SIMD<int8_t, 16>::Type highBits)
 {
   typedef Platform::Cpu::SIMD<int8_t, 16> Simd;
-  return Simd::lookup4BitKeyValues(indices, ac) & ((indices & Simd::populate((int8_t)0xf0)) == highBits).mask();;
+  return Simd::lookup4BitKeyValues(indices, ac) & ((indices & Simd::populate((int8_t)0xf0)) == highBits).mask();
 }
 
 template <>

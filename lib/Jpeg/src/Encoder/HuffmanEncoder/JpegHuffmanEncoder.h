@@ -58,6 +58,10 @@ public:
       uint32_t m_code;
       int32_t m_size;
     };
+
+    uint32_t m_endOfBlockCode = 0;
+    int32_t m_endOfBlockCodeSize = 0;
+
     alignas(32) Item m_items[TableSize] = {};
     alignas(32) int8_t m_lowQCodeSize[4][32] = {};
     alignas(32) int8_t m_lowQCode[4][3][32] = {};
