@@ -35,7 +35,7 @@ public:
 
   int64_t encode(const int16_t* block, int prevDc, uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems, const HuffmanEncoderOptions& options) const;
   static int64_t encode(const int16_t* blocks, const int* mcuComponents, int mcuBlockCount, 
-    const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+    const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
     uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems, const HuffmanEncoderOptions& options, int quality);
   static int64_t padToByteBoundary(uint64_t* output, int64_t outputOffset);
   static int64_t byteStuffingByteCount(const uint64_t* output, int64_t outputOffset, const HuffmanEncoderOptions& options);
@@ -52,21 +52,17 @@ public:
     };
 
     static constexpr int TableSize = 256;
-#if 1
+
+    uint32_t m_endOfBlockCode = 0;
+    int32_t m_endOfBlockCodeSize = 0;
+#if 0
     struct Item
     {
       uint32_t m_code;
       int32_t m_size;
     };
 
-    uint32_t m_endOfBlockCode = 0;
-    int32_t m_endOfBlockCodeSize = 0;
-
     alignas(32) Item m_items[TableSize] = {};
-    alignas(32) int8_t m_lowQCodeSize[4][32] = {};
-    alignas(32) int8_t m_lowQCode[4][3][32] = {};
-    alignas(32) int8_t m_highQCodeSize[8][32] = {};
-    alignas(32) int8_t m_highQCode[8][3][32] = {};
 
     void setCode(int index, uint32_t code, int32_t size)
     {
@@ -103,6 +99,10 @@ public:
       return m_sizeTable[index];
     }
 #endif
+//    alignas(32) int8_t m_lowQCodeSize[4][32] = {};
+//    alignas(32) int8_t m_lowQCode[4][3][32] = {};
+    alignas(32) int8_t m_highQCodeSize[8][32] = {};
+//    alignas(32) int8_t m_highQCode[8][3][32] = {};
     bool m_isValid = false;
 
     LookupTable();
@@ -112,12 +112,12 @@ public:
 protected:
   template <int SimdLength, Quality quality>
   static int64_t encodeBlocks(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-    const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+    const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
     uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems);
 
   template <int SimdLength, Quality quality>
   static int64_t encodeBlocksImplementation(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-    const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+    const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
     uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems);
 
   template<Quality> friend struct EncodeBlocksCallable;

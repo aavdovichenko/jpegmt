@@ -89,6 +89,7 @@ HuffmanEncoder::LookupTable::LookupTable(const HuffmanTable& huffmanTable, Type 
 
     setCode(i, code, size);
     assert(size <= 24 || valueBits >= 8);
+/*
     if (type == Ac && valueBits <= 4)
     {
       assert(size <= 24);
@@ -101,6 +102,7 @@ HuffmanEncoder::LookupTable::LookupTable(const HuffmanTable& huffmanTable, Type 
       for(int k = 0; k < 3; k++)
         m_lowQCode[highBits][k][lowBits] = m_lowQCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
     }
+*/
     if (type == Ac && valueBits < 8)
     {
       assert(size <= 24);
@@ -110,8 +112,8 @@ HuffmanEncoder::LookupTable::LookupTable(const HuffmanTable& huffmanTable, Type 
       int lowBits = highQIndex & 0xf;
       assert(highBits < 8);
       m_highQCodeSize[highBits][lowBits] = m_highQCodeSize[highBits][16 + lowBits] = size;
-      for (int k = 0; k < 3; k++)
-        m_highQCode[highBits][k][lowBits] = m_highQCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
+  //    for (int k = 0; k < 3; k++)
+//        m_highQCode[highBits][k][lowBits] = m_highQCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
     }
   }
 
@@ -125,8 +127,9 @@ HuffmanEncoder::HuffmanEncoder(const HuffmanTable& dcTable, const HuffmanTable& 
 
 int64_t HuffmanEncoder::encode(const int16_t* block, int prevDcValue, uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems, const HuffmanEncoderOptions& options) const
 {
-  int mcuComponents = 0, encoderIndex = 0;
-  return encode(block, &mcuComponents, 1, this, &encoderIndex, &prevDcValue, 1, output, outputOffset, outputSizeInItems, options, m_quality);
+  int mcuComponents = 0;
+  const HuffmanEncoder* encoder = this;
+  return encode(block, &mcuComponents, 1, &encoder, &prevDcValue, 1, output, outputOffset, outputSizeInItems, options, m_quality);
 }
 
 #if 0
@@ -531,12 +534,6 @@ static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu
   return Platform::Cpu::SIMD<int8_t, 2>::zero();
 }
 
-template<>
-static int lookupAcHuffmanCodes<2>(const Platform::Cpu::SIMD<int8_t, 2>::Type, int, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], const int8_t (*)[3][32], uint8_t*, uint32_t*)
-{
-  return 0;
-}
-
 //template<> static int lookupAcHuffmanCodeSizes<2, 5, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 5, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 6, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
@@ -546,26 +543,26 @@ template<> static int lookupAcHuffmanCodeSizes<2, 7, false>(const Platform::Cpu:
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::Low>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<1, Low>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<1, Low>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::Medium>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<1, Medium>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<1, Medium>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::High>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<1, High>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<1, High>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 namespace
@@ -587,24 +584,24 @@ struct EncodeBlocksCallable : public Int64ReturnTypeCallable
 {
   template <typename T, int SimdLength>
   static int64_t perform(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-    const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+    const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
     uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
   {
     static_assert(sizeof(T) == sizeof(int16_t), "invalid type used");
-    return HuffmanEncoder::encodeBlocksImplementation<SimdLength, quality>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+    return HuffmanEncoder::encodeBlocksImplementation<SimdLength, quality>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
   }
 };
 
 
 int64_t HuffmanEncoder::encode(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems, const HuffmanEncoderOptions& options, int quality)
 {
   if (quality <= 85)
-    return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::Low>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+    return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::Low>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
   if (quality <= 95)
-    return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::Medium>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
-  return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::High>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+    return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::Medium>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return SimdFunctionChooser<EncodeBlocksCallable<HuffmanEncoder::High>>::perform<int16_t>(options.m_encoderSimdLength, block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 #endif

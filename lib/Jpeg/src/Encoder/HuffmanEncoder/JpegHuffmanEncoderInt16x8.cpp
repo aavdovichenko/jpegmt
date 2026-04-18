@@ -68,8 +68,7 @@ FORCE_INLINE static uint64_t extract8BitAc<16>(const int16_t* block, int8_t* ac8
   Simd16::Type w0mask = Simd16::Type::create(0, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff, (int16_t)0xffff);
   Simd16::Type w0 = Simd16::load(block) & w0mask, w1 = Simd16::load(block + 8), w2 = Simd16::load(block + 16), w3 = Simd16::load(block + 24);
   Simd16::Type w4 = Simd16::load(block + 32), w5 = Simd16::load(block + 40), w6 = Simd16::load(block + 48), w7 = Simd16::load(block + 56);
-  bool all8bit = (((Simd16::abs(w0) | Simd16::abs(w1) | Simd16::abs(w2) | Simd16::abs(w3) | Simd16::abs(w4) | Simd16::abs(w5) | Simd16::abs(w6) | Simd16::abs(w7)) & 
-    Simd16::populate((int16_t)0xff80)) == Simd16::zero()).allTrue();
+  bool all8bit = ((Simd16::abs(w0) | Simd16::abs(w1) | Simd16::abs(w2) | Simd16::abs(w3) | Simd16::abs(w4) | Simd16::abs(w5) | Simd16::abs(w6) | Simd16::abs(w7)) < Simd16::populate(0x80)).allTrue();
   if (!all8bit)
     return 0xffffffffffffffffull;
 
@@ -139,26 +138,26 @@ static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcBitsAndMask(Platform::Cpu::
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<8, HuffmanEncoder::Low>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<8, Low>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<8, Low>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<8, HuffmanEncoder::Medium>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<8, Medium>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<8, Medium>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<8, HuffmanEncoder::High>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* componentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
-  return encodeBlocks<8, High>(block, mcuComponents, mcuBlockCount, componentEncoders, componentEncoderIndices, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
+  return encodeBlocks<8, High>(block, mcuComponents, mcuBlockCount, componentEncoders, componentDc, mcuCount, output, outputOffset, outputSizeInItems);
 }
 
 #else // defined(PLATFORM_CPU_FEATURE_INT16x16)

@@ -14,8 +14,11 @@ namespace Jpeg
 Encoder::Encoder(const std::vector<QuantizationTable>& quantizationTables, const std::vector<int>& componentQuantizationTableIndices,
   const std::vector<HuffmanEncoder>& huffmanEncoders, const std::vector<int>& componentHuffmanEncoderIndices) :
   m_quantizationTables(quantizationTables), m_componentQuantizationTableIndices(componentQuantizationTableIndices),
-  m_huffmanEncoders(huffmanEncoders), m_componentHuffmanEncoderIndices(componentHuffmanEncoderIndices)
+  m_huffmanEncoders(huffmanEncoders)
 {
+  for (int i = 0; i < componentHuffmanEncoderIndices.size(); i++)
+    m_componentHuffmanEncoders.push_back(&m_huffmanEncoders[componentHuffmanEncoderIndices.at(i)]);
+
   for (size_t i = 0; i < m_quantizationTables.size(); i++)
     m_quantizers.push_back(Quantizer(m_quantizationTables.at(i)));
 
@@ -124,8 +127,7 @@ bool Encoder::encode(const EncoderBuffer::MetaData& encoderBufferMetaData, BitBu
   constexpr int maxPossibleBitsPerBlock = 1024;
 #if 1
   const int* mcuComponents = encoderBufferMetaData.m_mcuComponents.data();
-  const int* encoderIndices = m_componentHuffmanEncoderIndices.data();
-  const HuffmanEncoder* encoders = m_huffmanEncoders.data();
+  const HuffmanEncoder* const* componentEncoders = m_componentHuffmanEncoders.data();
 
   for (int i = 0; i < count; i += countPerCheck, blocks += countPerCheck * encoderBufferMetaData.m_mcuBlockCount)
   {
@@ -133,7 +135,7 @@ bool Encoder::encode(const EncoderBuffer::MetaData& encoderBufferMetaData, BitBu
     if (!compressionBuffer.reserve(mcuCount * encoderBufferMetaData.m_mcuBlockCount * maxPossibleBitsPerBlock, options))
       return false;
 
-    compressionBuffer.m_bitCount = HuffmanEncoder::encode(blocks[0], mcuComponents, encoderBufferMetaData.m_mcuBlockCount, encoders, encoderIndices, prevDc, mcuCount,
+    compressionBuffer.m_bitCount = HuffmanEncoder::encode(blocks[0], mcuComponents, encoderBufferMetaData.m_mcuBlockCount, componentEncoders, prevDc, mcuCount,
       compressionBuffer.m_bits, compressionBuffer.m_bitCount, compressionBuffer.m_wordsAllocated, options, quality);
   }
 #else

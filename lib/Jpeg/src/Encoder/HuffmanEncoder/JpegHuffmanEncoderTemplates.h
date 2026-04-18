@@ -176,6 +176,7 @@ struct RegisterBitsBuffer
   FORCE_INLINE void putBits(int64_t value, int32_t valueBits)
   {
     m_freeBits -= valueBits;
+#if 0
     if (m_freeBits >= 0)
     {
       m_bufferedBits = (m_bufferedBits << valueBits) | value;
@@ -186,6 +187,15 @@ struct RegisterBitsBuffer
     m_output[m_outputOffset++] = nativeByteOrder ? bufferedBits : toBigEndian(bufferedBits);
     m_freeBits += sizeof(m_bufferedBits) * 8;
     m_bufferedBits = value;
+#else
+    bool overflow = m_freeBits < 0;
+    m_bufferedBits = (m_bufferedBits << (valueBits + (overflow ? m_freeBits : 0))) | (value >> (overflow ? -m_freeBits : 0));
+    m_output[m_outputOffset] = nativeByteOrder ? m_bufferedBits : toBigEndian(m_bufferedBits);
+    m_outputOffset += overflow ? 1 : 0;
+    m_freeBits += overflow ? sizeof(m_bufferedBits) * 8 : 0;
+    if (overflow)
+      m_bufferedBits = value;
+#endif
   }
 
   FORCE_INLINE void putCode(int32_t value, uint8_t valueBits, const HuffmanEncoder::LookupTable& lookupTable, uint8_t index)
@@ -430,6 +440,7 @@ static uint64_t lookup8BitAc(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Ty
   SimdType highBitMask = Simd::populate((int8_t)0xf0);
   SimdType keyHighBits = key & highBitMask;
   SimdType highBit1 = Simd::populate(0x10), highBit2 = Simd::populate(0x20), highBit3 = Simd::populate(0x30);
+#if 0
   SimdType ac = Simd::zero();
   if (tableMask & 1)
     ac |= Simd::lookup4BitKeyValues(key, table0) & (keyHighBits == Simd::zero()).mask();
@@ -439,6 +450,13 @@ static uint64_t lookup8BitAc(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Ty
     ac |= Simd::lookup4BitKeyValues(key, table2) & (keyHighBits == highBit2).mask();
   if (tableMask & 8)
     ac |= Simd::lookup4BitKeyValues(key, table3) & (keyHighBits == highBit3).mask();
+#else
+  SimdType ac =
+    ((tableMask & 1) ? Simd::lookup4BitKeyValues(key, table0) & (keyHighBits == Simd::zero()).mask() : Simd::zero()) |
+    ((tableMask & 2) ? Simd::lookup4BitKeyValues(key, table1) & (keyHighBits == highBit1).mask() : Simd::zero()) |
+    ((tableMask & 4) ? Simd::lookup4BitKeyValues(key, table2) & (keyHighBits == highBit2).mask() : Simd::zero()) |
+    ((tableMask & 8) ? Simd::lookup4BitKeyValues(key, table3) & (keyHighBits == highBit3).mask() : Simd::zero());
+#endif
   ac.store(ac8bit);
 
   return (ac == Simd::zero()).bitMask();
@@ -515,30 +533,6 @@ static void lookupAcCodeIndices(typename Platform::Cpu::SIMD<int8_t, SimdBytes>:
   (bits | (zeroes << 4)).store((int8_t*)codeIndices);
 }
 
-#if 1
-template<int SimdBytes>
-void storeHuffmanCodes(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type code0, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type code1, uint16_t* codes16Bit)
-{
-  typedef typename Platform::Cpu::SIMD<int16_t, SimdBytes/2>::Type SimdType;
-  SimdType w0, w1;
-  SimdType::fromInt8Components(code0, code1, w0, w1);
-  w0.store((int16_t*)codes16Bit);
-  w1.store((int16_t*)codes16Bit + SimdBytes/2);
-}
-
-template<int SimdBytes>
-void storeHuffmanCodes(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type code0,
-  typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type code1, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type code2, uint32_t* codes24bit)
-{
-  typedef typename Platform::Cpu::SIMD<int32_t, SimdBytes / 4>::Type SimdType;
-  SimdType w0, w1, w2, w3;
-  SimdType::fromInt8Components(code0, code1, code2, w0, w1, w2, w3);
-  w0.store((int32_t*)codes24bit);
-  w1.store((int32_t*)codes24bit + SimdBytes / 4);
-  w2.store((int32_t*)codes24bit + SimdBytes / 2);
-  w3.store((int32_t*)codes24bit + 3 * (SimdBytes / 4));
-}
-
 template<int SimdBytes, int indexBits, bool haveUnused>
 FORCE_INLINE static int lookupAcHuffmanCodeSizes(const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type codeIndices,
   const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type highBitsMask,
@@ -599,82 +593,6 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const typename Platform::Cpu::S
   return codesPerInt64;
 }
 
-template<int SimdBytes>
-FORCE_INLINE static int lookupAcHuffmanCodes(const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type codeIndices, int indexBits,
-  const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type ac, const int8_t (*sizeTable)[32], const int8_t (*codeTable)[3][32], uint8_t* codeSizes, uint32_t* codes)
-{
-  typedef Platform::Cpu::SIMD<int8_t, SimdBytes> Simd;
-  typedef Platform::Cpu::SIMD<int64_t, SimdBytes / 8> Simd64;
-  typedef typename Simd::Type SimdType;
-  typedef typename Simd64::Type Simd64Type;
-
-  SimdType highBits = codeIndices & Simd::populate((0xffu >> (8 - indexBits)) & 0xf0);
-  SimdType mask = (highBits == Simd::zero()).mask();
-  SimdType sizes = Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[0])) & mask;
-  SimdType code0 = Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[0][0])) & mask;
-  SimdType code1 = Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[0][1])) & mask;
-  SimdType code2 = Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[0][2])) & mask;
-//  if (indexBits > 4)
-  {
-    mask = (highBits == Simd::populate(0x10)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[1])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[1][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[1][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[1][2])) & mask;
-  }
-//  if (indexBits > 5)
-  {
-    mask = (highBits == Simd::populate(0x20)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[2])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[2][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[2][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[2][2])) & mask;
-    mask = (highBits == Simd::populate(0x30)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[3])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[3][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[3][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[3][2])) & mask;
-  }
-  if (indexBits > 6)
-  {
-    mask = (highBits == Simd::populate(0x40)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[4])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[4][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[4][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[4][2])) & mask;
-    mask = (highBits == Simd::populate(0x50)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[5])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[5][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[5][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[5][2])) & mask;
-    mask = (highBits == Simd::populate(0x60)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[6])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[6][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[6][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[6][2])) & mask;
-    mask = (highBits == Simd::populate(0x70)).mask();
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[7])) & mask;
-    code0 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[7][0])) & mask;
-    code1 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[7][1])) & mask;
-    code2 |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(codeTable[7][2])) & mask;
-  }
-
-  sizes.store((int8_t*)codeSizes);
-  storeHuffmanCodes<SimdBytes>(code0 | ac, code1, code2, codes);
-
-  int codesPerInt64 = 2;
-  SimdType sizeSum = sizes + SimdType{Simd64Type{sizes} << 8};
-  sizeSum += SimdType{Simd64Type{sizeSum} << 16};
-  if ((sizeSum < Simd::populate(64)).allTrue())
-    codesPerInt64 = 4;
-  sizeSum += SimdType{Simd64Type{sizeSum} << 32};
-  if ((sizeSum < Simd::populate(64)).allTrue())
-    codesPerInt64 = 8;
-
-  return codesPerInt64;
-}
-#endif
-
 template<int SimdBytes, int minAcIndex, int maxAcIndex, bool haveUnused>
 FORCE_INLINE static int lookupAcHuffmanCodeSizes(const HuffmanEncoder::LookupTable& table, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type indices, int count,
   const int8_t* ac, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type zeroes, uint8_t* codeIndices, uint8_t* maskedac, uint8_t* codeSizeSum2, uint8_t* codeSizeSum8)
@@ -720,78 +638,14 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const HuffmanEncoder::LookupTab
     return lookupAcHuffmanCodeSizes<SimdBytes, 7, haveUnused>(bits | Simd::carryUnsafeLeftShift(zeroes, 3), highBitsMask, usedMask, table.m_highQCodeSize, codeSizeSum2, codeSizeSum8);
 }
 
-template<int SimdBytes, int minAcIndex, int maxAcIndex>
-static int lookupAcHuffmanCodes(const HuffmanEncoder::LookupTable& table, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type indices,
-  const int8_t* ac, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type zeroes, uint8_t* codeSizes, uint32_t* codes)
+static FORCE_INLINE AcCode endOfBlockAcCode(const HuffmanEncoder::LookupTable& acTable)
 {
-  typedef Platform::Cpu::SIMD<int8_t, SimdBytes> Simd;
-  typedef typename Simd::Type SimdType;
-
-  SimdType aci = lookupAcValues<SimdBytes, minAcIndex, maxAcIndex>(indices, ac);
-  SimdType mask, bits = lookupAcBitsAndMask<SimdBytes>(aci, mask, Simd::populate((int8_t)0xf0));
-  zeroes &= (zeroes > Simd::populate(-1)).mask() & Simd::populate(0x0f);
-
-  bool lowQTables = (bits < Simd::populate(4)).allTrue();
-  bool shortZeroRuns = (zeroes < Simd::populate(8)).allTrue();
-  const int8_t (*sizeTable)[32] = lowQTables ? table.m_lowQCodeSize : table.m_highQCodeSize;
-  const int8_t (*codeTable)[3][32] = lowQTables ? table.m_lowQCode : table.m_highQCode;
-  int indexBits = lowQTables || shortZeroRuns ? 6 : 7;
-
-  return lookupAcHuffmanCodes<SimdBytes>(bits | (zeroes << (lowQTables ? 2 : 3)), indexBits, aci & mask, sizeTable, codeTable, codeSizes, codes);
+  return AcCode{acTable.m_endOfBlockCode, acTable.m_endOfBlockCodeSize};
 }
 
 static FORCE_INLINE void putEndOfBlockCode(const HuffmanEncoder::LookupTable& acTable, RegisterBitsBuffer<true>& bitsBuffer)
 {
   bitsBuffer.putBits(acTable.m_endOfBlockCode, acTable.m_endOfBlockCodeSize);
-}
-
-template <int codesPerWord>
-FORCE_INLINE void put32AcCode(const uint32_t* codes, const uint8_t* codeSizes, RegisterBitsBuffer<true>& bitsBuffer)
-{
-  static_assert(codesPerWord > 1 && codesPerWord % 2 == 0, "invalid codesPerWord value");
-  for(int i = 0; i < 32; i += codesPerWord)
-  {
-    int64_t w = ((int64_t)codes[i] << codeSizes[i + 1]) | codes[i + 1];
-    int bits = codeSizes[i] + codeSizes[i + 1];
-
-    for(int j = 2; j < codesPerWord; j += 2)
-    {
-      int bitsj = codeSizes[i + j] + codeSizes[i + j + 1];
-      w = (w << bitsj) | (((int64_t)codes[i + j] << codeSizes[i + j + 1]) | codes[i + j + 1]);
-      bits += bitsj;
-    }
-    assert(bits < 64);
-    bitsBuffer.putBits(w, bits);
-  }
-}
-
-FORCE_INLINE void putAcCodes(const HuffmanEncoder::LookupTable& table, const uint32_t* codes, const uint8_t* codeSizes, int count, RegisterBitsBuffer<true>& bitsBuffer, bool haveTrailingZeroes)
-{
-  int i = 0;
-  for (; i + 1 < count; i += 2)
-    bitsBuffer.putBits(((int64_t)codes[i] << codeSizes[i + 1]) | codes[i + 1], codeSizes[i] + codeSizes[i + 1]);
-  if (i < count)
-    bitsBuffer.putBits(codes[i], codeSizes[i]);
-  if (haveTrailingZeroes)
-    putEndOfBlockCode(table, bitsBuffer);
-}
-
-template <int SimdBytes>
-FORCE_INLINE void putAcCodes(const HuffmanEncoder::LookupTable& table, const uint32_t* codes, const uint8_t* codeSizes, int count,
-  typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type runZeroes, RegisterBitsBuffer<true>& bitsBuffer, bool noLongRuns)
-{
-  if (noLongRuns)
-    return putAcCodes(table, codes, codeSizes, count, bitsBuffer, false);
-
-  alignas(SimdBytes) int8_t zeroes[SimdBytes];
-  Platform::Cpu::SIMD<int8_t, SimdBytes>::store(zeroes, runZeroes);
-
-  for (int i = 0; i < count; i++)
-  {
-    for (int cntZero = zeroes[i]; cntZero >= 16; cntZero -= 16)
-      bitsBuffer.putBits(table.getCode(0xf0), table.getSize(0xf0));
-    bitsBuffer.putBits(codes[i], codeSizes[i]);
-  }
 }
 
 FORCE_INLINE void putMaskedAcCodes(const HuffmanEncoder::LookupTable& acTable, const uint8_t* codeIndices, const uint8_t* maskedAc, int count, RegisterBitsBuffer<true>& bitsBuffer)
@@ -895,23 +749,6 @@ FORCE_INLINE void putMaskedAcCodes<8>(const HuffmanEncoder::LookupTable& acTable
     put8AcCodes(acTable, codeIndices + i, maskedAc + i, sizeSum + i, bitsBuffer);
 }
 
-template <int SimdBytes, typename CodeType, typename SimdType>
-void checkCodes(const HuffmanEncoder::LookupTable& acTable, const int8_t* ac8bit, const uint8_t* codeSizes, const CodeType* codes, int runCount, SimdType indices, SimdType runZeroes)
-{
-#if 1 && defined(_DEBUG)
-  alignas(SimdBytes) int8_t zeroes[SimdBytes], ind[SimdBytes];
-  Platform::Cpu::SIMD<int8_t, SimdBytes>::store(ind, indices);
-  Platform::Cpu::SIMD<int8_t, SimdBytes>::store(zeroes, runZeroes);
-  for (int i = 0; i < runCount; i++)
-  {
-    AcCode acCode = getAcHuffmanCode(acTable, ac8bit[ind[i]], zeroes[i]);
-    assert(acCode.size == codeSizes[i] && acCode.code == codes[i]);
-  }
-#else
-  (void)acTable; (void)ac8bit; (void)codeSizes; (void)codes; (void)runCount; (void)indices; (void)runZeroes;
-#endif
-}
-
 template <int SimdBytes, int w>
 bool loadAcIndices(const int8_t* acIndices, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::NativeType& pindices,
   typename Platform::Cpu::SIMD<int8_t, SimdBytes>::NativeType& runZeroes, int8_t* zeroes)
@@ -928,39 +765,43 @@ bool loadAcIndices(const int8_t* acIndices, typename Platform::Cpu::SIMD<int8_t,
 
 template <int SimdLength, HuffmanEncoder::Quality quality>
 int64_t HuffmanEncoder::encodeBlocks(const int16_t* block, const int* mcuComponents, int mcuBlockCount,
-  const HuffmanEncoder* componentEncoders, const int* componentEncoderIndices, int* componentDc, int mcuCount,
+  const HuffmanEncoder* const* componentEncoders, int* prevComponentDc, int mcuCount,
   uint64_t* output, int64_t outputOffset, int64_t outputSizeInItems)
 {
   (void)(outputSizeInItems); // TODO: check
   RegisterBitsBuffer<true> bitsBuffer(output, outputOffset);
+  AcCode pendingAcCode{0, 0};
 
   for (int mcuIndex = 0; mcuIndex < mcuCount; mcuIndex++)
   {
-    for (int blockIndex = 0; blockIndex < mcuBlockCount; blockIndex++, block += Dct::BlockSize2)
+    for (int mcuBlockIndex = 0; mcuBlockIndex < mcuBlockCount; mcuBlockIndex++, block += Dct::BlockSize2)
     {
-      int component = mcuComponents[blockIndex];
-      const HuffmanEncoder& encoder = componentEncoders[componentEncoderIndices[component]];
+      int component = mcuComponents[mcuBlockIndex];
+      const HuffmanEncoder& encoder = *componentEncoders[component];
       const LookupTable& dcTable = encoder.m_dcTable;
       const LookupTable& acTable = encoder.m_acTable;
 
       /* Encode the DC coefficient difference per section F.1.2.1 */
-      int dc = block[0] - componentDc[component];
-      componentDc[component] = block[0];
-      dc += (dc >> (8 * sizeof(int32_t) - 1));
-      uint8_t nbits = bitCountTable.valueBits(dc);
-
-      bitsBuffer.putCode(dc, nbits, dcTable, nbits);
+      int ddc = block[0] - prevComponentDc[component];
+      prevComponentDc[component] = block[0];
+      ddc += (ddc >> (8 * sizeof(ddc) - 1));
+      uint8_t nbits = bitCountTable.valueBits(ddc);
+      ddc &= maskTable[nbits];
+      int dcCodeSize = dcTable.getSize(nbits);
+      bitsBuffer.putBits(((int64_t)pendingAcCode.code << dcCodeSize) | dcTable.getCode(nbits) | ddc, dcCodeSize + pendingAcCode.size);
+      pendingAcCode = AcCode{0, 0};
 
       /* Encode the AC coefficients per section F.1.2.2 */
-
       constexpr int simdBytes = SimdLength * 2;
       alignas(32) int8_t ac8bit[64];
       uint64_t mask = extract8BitAc<simdBytes>(block, ac8bit);
       if (!mask)
       {
-        putEndOfBlockCode(acTable, bitsBuffer);
+        pendingAcCode = endOfBlockAcCode(acTable);
         continue;
       }
+      // NOTE: 'quality' no longer used
+/*
       if (quality == Low && mask != 0xffffffffffffffffull)
       {
         bool haveTrailingZeroes = mask < (1ull << 62);
@@ -989,117 +830,34 @@ int64_t HuffmanEncoder::encodeBlocks(const int16_t* block, const int* mcuCompone
           putEndOfBlockCode(acTable, bitsBuffer);
         continue;
       }
-
-      if (mask < 0x100000000ull && SimdLength > 1)
-      {
-        typedef Platform::Cpu::SIMD<int8_t, simdBytes> Simd;
-        typedef typename Simd::Type SimdType;
-        alignas(simdBytes) int8_t acIndices[32 + runsLookupTable7Bit.DstBufferPadding] = {};
-        alignas(simdBytes) uint8_t maskedAc[32], codeIndices[32];
-        int runCount = runsLookupTable7Bit.getMaskAcIndices(mask, acIndices);
-
-        alignas(simdBytes) int8_t zeroes[32];
-        typename Simd::NativeType indices, runZeroes;
-
-        bool noLongRuns = loadAcIndices<simdBytes, 0>(acIndices, indices, runZeroes, zeroes);
-        lookupAcCodeIndices<simdBytes, 0, 31>(indices, ac8bit, runZeroes, codeIndices, maskedAc);
-        if (simdBytes == 16 && runCount > 16)
-        {
-          noLongRuns = loadAcIndices<simdBytes, 1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
-          lookupAcCodeIndices<simdBytes, 16, 31>(indices, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16);
-        }
-
-        if (noLongRuns)
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, bitsBuffer);
-        else
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
-
-        putEndOfBlockCode(acTable, bitsBuffer);
-        continue;
-      }
+*/
       if (mask != 0xffffffffffffffffull && SimdLength > 1)
       {
-        typedef Platform::Cpu::SIMD<int8_t, simdBytes> Simd;
-        typedef typename Simd::Type SimdType;
         alignas(simdBytes) int8_t acIndices[64 + runsLookupTable11Bit.DstBufferPadding] = {};
         int runCount = runsLookupTable11Bit.getMaskAcIndices(mask, acIndices);
 
-#if 0
-        alignas(simdBytes) uint8_t codeIndices[64], maskedAc[64];
-        alignas(simdBytes) int8_t zeroes[64];
-        typename Simd::NativeType indices, runZeroes;
-
-        bool noLongRuns = loadAcIndices<simdBytes, 0>(acIndices, indices, runZeroes, zeroes);
-        lookupAcCodeIndices<simdBytes, 0, 63>(indices, ac8bit, runZeroes, codeIndices, maskedAc);
-        if (simdBytes == 16)
-        {
-          noLongRuns = loadAcIndices<simdBytes, 1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
-          lookupAcCodeIndices<simdBytes, 16, 63>(indices, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16);
-        }
-
-        if (runCount > 32)
-        {
-          constexpr int w = 32 / simdBytes;
-          noLongRuns = loadAcIndices<simdBytes, w>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
-          lookupAcCodeIndices<simdBytes, 32, 63>(indices, ac8bit, runZeroes, codeIndices + 32, maskedAc + 32);
-          if (simdBytes == 16)
-          {
-            noLongRuns = loadAcIndices<simdBytes, w+1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
-            lookupAcCodeIndices<simdBytes, 48, 63>(indices, ac8bit, runZeroes, codeIndices + 48, maskedAc + 48);
-          }
-        }
-
-        if (noLongRuns)
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, bitsBuffer);
-        else
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
-#elif 1
         constexpr int simdWordCount = 64 / simdBytes;
         alignas(simdBytes) uint8_t codeIndices[64], maskedAc[64], codeSizeSum2[64], codeSizeSum8[64];
         alignas(simdBytes) int8_t zeroes[64];
-        typename Simd::NativeType indices, runZeroes;
+        typename Platform::Cpu::SIMD<int8_t, simdBytes>::NativeType indices, runZeroes;
 
         bool noLongRuns = false;
+        int codesPerWord;
         if (runCount <= 32)
         {
           noLongRuns = loadAcIndices<simdBytes, 0>(acIndices, indices, runZeroes, zeroes);
-#if 1
-          int codesPerWord = lookupAcHuffmanCodeSizes<simdBytes, 0, 63, true>(acTable, indices, runCount, ac8bit, runZeroes, codeIndices, maskedAc, codeSizeSum2, codeSizeSum8);
+          codesPerWord = lookupAcHuffmanCodeSizes<simdBytes, 0, 63, true>(acTable, indices, runCount, ac8bit, runZeroes, codeIndices, maskedAc, codeSizeSum2, codeSizeSum8);
           if (simdBytes == 16 && runCount > 16)
           {
             noLongRuns = loadAcIndices<simdBytes, 1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
             int cpw = lookupAcHuffmanCodeSizes<simdBytes, 16, 63, true>(acTable, indices, runCount - 16, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16, codeSizeSum2 + 16, codeSizeSum8 + 16);
             codesPerWord = std::min(codesPerWord, cpw);
           }
-
-          if (noLongRuns)
-          {
-            if (codesPerWord == 8)
-              putMaskedAcCodes<8>(acTable, runCount, codeIndices, maskedAc, codeSizeSum8, bitsBuffer);
-            else if (codesPerWord == 4)
-              putMaskedAcCodes<4>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
-            else
-              putMaskedAcCodes<2>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
-          }
-          else
-            putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
-
-          if (mask < (1ull << 62))
-            putEndOfBlockCode(acTable, bitsBuffer);
-          continue;
-#else
-          lookupAcCodeIndices<simdBytes, 0, 63>(indices, ac8bit, runZeroes, codeIndices, maskedAc);
-          if (simdBytes == 16)
-          {
-            noLongRuns = loadAcIndices<simdBytes, 1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
-            lookupAcCodeIndices<simdBytes, 16, 63>(indices, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16);
-          }
-#endif
         }
         else
         {
           noLongRuns = loadAcIndices<simdBytes, 0>(acIndices, indices, runZeroes, zeroes);
-          int codesPerWord = lookupAcHuffmanCodeSizes<simdBytes, 0, 63, false>(acTable, indices, 32, ac8bit, runZeroes, codeIndices, maskedAc, codeSizeSum2, codeSizeSum8);
+          codesPerWord = lookupAcHuffmanCodeSizes<simdBytes, 0, 63, false>(acTable, indices, 32, ac8bit, runZeroes, codeIndices, maskedAc, codeSizeSum2, codeSizeSum8);
           if (simdBytes == 16)
           {
             noLongRuns = loadAcIndices<simdBytes, 1>(acIndices, indices, runZeroes, zeroes) && noLongRuns;
@@ -1121,7 +879,6 @@ int64_t HuffmanEncoder::encodeBlocks(const int16_t* block, const int* mcuCompone
 
           runCount -= 32;
 
-#if 1
           constexpr int w = simdWordCount / 2;
           noLongRuns = loadAcIndices<simdBytes, w>(acIndices, indices, runZeroes, zeroes - 32);
           codesPerWord = lookupAcHuffmanCodeSizes<simdBytes, 32, 63, true>(acTable, indices, runCount, ac8bit, runZeroes, codeIndices, maskedAc, codeSizeSum2, codeSizeSum8);
@@ -1131,95 +888,22 @@ int64_t HuffmanEncoder::encodeBlocks(const int16_t* block, const int* mcuCompone
             int cpw = lookupAcHuffmanCodeSizes<simdBytes, 48, 63, true>(acTable, indices, runCount - 16, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16, codeSizeSum2 + 16, codeSizeSum8 + 16);
             codesPerWord = std::min(codesPerWord, cpw);
           }
-
-          if (noLongRuns)
-          {
-            if (codesPerWord == 8)
-              putMaskedAcCodes<8>(acTable, runCount, codeIndices, maskedAc, codeSizeSum8, bitsBuffer);
-            else if (codesPerWord == 4)
-              putMaskedAcCodes<4>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
-            else
-              putMaskedAcCodes<2>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
-          }
-          else
-            putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
-
-          if (mask < (1ull << 62))
-            putEndOfBlockCode(acTable, bitsBuffer);
-          continue;
-#else
-          constexpr int w = simdWordCount / 2;
-          noLongRuns = loadAcIndices<simdBytes, w>(acIndices, indices, runZeroes, zeroes - 32);
-          lookupAcCodeIndices<simdBytes, 32, 63>(indices, ac8bit, runZeroes, codeIndices, maskedAc);
-          if (simdBytes == 16)
-          {
-            noLongRuns = loadAcIndices<simdBytes, w + 1>(acIndices, indices, runZeroes, zeroes - 32) && noLongRuns;
-            lookupAcCodeIndices<simdBytes, 48, 63>(indices, ac8bit, runZeroes, codeIndices + 16, maskedAc + 16);
-          }
-#endif
         }
 
         if (noLongRuns)
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, bitsBuffer);
-        else
-          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
-#else
-        alignas(simdBytes) uint8_t codeSizes[simdBytes];
-        alignas(simdBytes) uint32_t codes[simdBytes];
-
-        SimdType unit = Simd::populate(1), trh = Simd::populate(16);
-        SimdType indices = Simd::load(acIndices);
-        SimdType runZeroes = indices - Simd::template shiftItemsLeft<1, -1>(indices) - unit;
-
-        int codesPerWord = lookupAcHuffmanCodes<simdBytes, 0, 63>(acTable, indices, ac8bit, runZeroes, codeSizes, codes);
-        checkCodes<simdBytes>(acTable, ac8bit, codeSizes, codes, std::min(runCount, simdBytes), indices, runZeroes);
-
-        if (1 && runCount > 32 && (runZeroes < trh).allTrue())
         {
           if (codesPerWord == 8)
-            put32AcCode<8>(codes, codeSizes, bitsBuffer);
+            putMaskedAcCodes<8>(acTable, runCount, codeIndices, maskedAc, codeSizeSum8, bitsBuffer);
           else if (codesPerWord == 4)
-            put32AcCode<4>(codes, codeSizes, bitsBuffer);
+            putMaskedAcCodes<4>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
           else
-            put32AcCode<2>(codes, codeSizes, bitsBuffer);
+            putMaskedAcCodes<2>(acTable, runCount, codeIndices, maskedAc, codeSizeSum2, bitsBuffer);
         }
         else
-          putAcCodes<simdBytes>(acTable, codes, codeSizes, std::min(runCount, simdBytes), runZeroes, bitsBuffer, (runZeroes < trh).allTrue());
-
-        if (simdBytes < 32 && runCount > simdBytes)
-        {
-          SimdType prevIndices = indices;
-          indices = Simd::load(acIndices + simdBytes);
-          runZeroes = indices - Simd::shiftItemsLeft<1>(indices, prevIndices) - unit;
-
-          lookupAcHuffmanCodes<simdBytes, simdBytes, 63>(acTable, indices, ac8bit, runZeroes, codeSizes + simdBytes, codes + simdBytes);
-          checkCodes<simdBytes>(acTable, ac8bit, codeSizes + simdBytes, codes + simdBytes, std::min(runCount - simdBytes, simdBytes), indices, runZeroes);
-          putAcCodes<simdBytes>(acTable, codes + simdBytes, codeSizes + simdBytes, std::min(runCount - simdBytes, simdBytes), runZeroes, bitsBuffer, (runZeroes < trh).allTrue());
-        }
-        if (runCount > 32)
-        {
-          SimdType prevIndices = indices;
-          indices = Simd::load(acIndices + 32);
-          runZeroes = indices - Simd::shiftItemsLeft<1>(indices, prevIndices) - unit;
-
-          lookupAcHuffmanCodes<simdBytes, 32, 63>(acTable, indices, ac8bit, runZeroes, codeSizes + 32, codes + 32);
-          checkCodes<simdBytes>(acTable, ac8bit, codeSizes + 32, codes + 32, std::min(runCount - 32, simdBytes), indices, runZeroes);
-          putAcCodes<simdBytes>(acTable, codes + 32, codeSizes + 32, std::min(runCount - 32, simdBytes), runZeroes, bitsBuffer, (runZeroes < trh).allTrue());
-        }
-        if (simdBytes < 32 && runCount > 32 + simdBytes)
-        {
-          SimdType prevIndices = indices;
-          indices = Simd::load(acIndices + 32 + simdBytes);
-          runZeroes = indices - Simd::shiftItemsLeft<1>(indices, prevIndices) - unit;
-
-          lookupAcHuffmanCodes<simdBytes, 32 + simdBytes, 63>(acTable, indices, ac8bit, runZeroes, codeSizes + 32 + simdBytes, codes + 32 + simdBytes);
-          checkCodes<simdBytes>(acTable, ac8bit, codeSizes + 32 + simdBytes, codes + 32 + simdBytes, std::min(runCount - 32 - simdBytes, simdBytes), indices, runZeroes);
-          putAcCodes<simdBytes>(acTable, codes + 32 + simdBytes, codeSizes + 32 + simdBytes, std::min(runCount - 32 - simdBytes, simdBytes), runZeroes, bitsBuffer, (runZeroes < trh).allTrue());
-        }
-#endif
+          putMaskedAcCodes(acTable, codeIndices, maskedAc, runCount, zeroes, bitsBuffer);
 
         if (mask < (1ull << 62))
-          putEndOfBlockCode(acTable, bitsBuffer);
+          pendingAcCode = endOfBlockAcCode(acTable);
         continue;
       }
 
@@ -1305,9 +989,12 @@ int64_t HuffmanEncoder::encodeBlocks(const int16_t* block, const int* mcuCompone
 
       /* If the last coef(s) were zero, emit an end-of-block code */
       if (currRun < 62)
-        putEndOfBlockCode(acTable, bitsBuffer);
+        pendingAcCode = endOfBlockAcCode(acTable);
     }
   }
+
+  if (pendingAcCode.size)
+    bitsBuffer.putBits(pendingAcCode.code, pendingAcCode.size);
 
   return bitsBuffer.flush();
 }

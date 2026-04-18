@@ -45,7 +45,7 @@ private:
   std::vector<QuantizationTable> m_quantizationTables;
   std::vector<int> m_componentQuantizationTableIndices;
   std::vector<HuffmanEncoder> m_huffmanEncoders;
-  std::vector<int> m_componentHuffmanEncoderIndices;
+  std::vector<const HuffmanEncoder*> m_componentHuffmanEncoders;
   alignas(32) std::vector<Quantizer> m_quantizers;
   int m_storingOrder[Dct::BlockSize2];
 };
