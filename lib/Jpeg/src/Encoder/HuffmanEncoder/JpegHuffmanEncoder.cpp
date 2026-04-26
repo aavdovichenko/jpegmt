@@ -513,7 +513,7 @@ static uint64_t extract8BitAc<2>(const int16_t*, int8_t*)
 }
 
 template <>
-static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu::SIMD<int8_t, 2>::Type, Platform::Cpu::SIMD<int8_t, 2>::Type&, Platform::Cpu::SIMD<int8_t, 2>::Type)
+static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu::SIMD<int8_t, 2>::Type&)
 {
   return Platform::Cpu::SIMD<int8_t, 2>::zero();
 }
