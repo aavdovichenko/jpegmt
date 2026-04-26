@@ -88,32 +88,16 @@ HuffmanEncoder::LookupTable::LookupTable(const HuffmanTable& huffmanTable, Type 
     }
 
     setCode(i, code, size);
-    assert(size <= 24 || valueBits >= 8);
-/*
-    if (type == Ac && valueBits <= 4)
-    {
-      assert(size <= 24);
-      assert((i & 0xf) <= 4);
-      int lowQIndex = (valueBits - 1) | ((i >> 2) & 0xfc);
-      assert(lowQIndex < 64);
-      int highBits = lowQIndex >> 4;
-      int lowBits = lowQIndex & 0xf;
-      m_lowQCodeSize[highBits][lowBits] = m_lowQCodeSize[highBits][16 + lowBits] = size;
-      for(int k = 0; k < 3; k++)
-        m_lowQCode[highBits][k][lowBits] = m_lowQCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
-    }
-*/
+//    assert(size <= 24 || valueBits >= 8);
     if (type == Ac && valueBits < 8)
     {
-      assert(size <= 24);
-      assert((i & 0xf) < 8);
-      int highQIndex = (valueBits - 0) | ((i >> 1) & 0xf8);
-      int highBits = highQIndex >> 4;
-      int lowBits = highQIndex & 0xf;
-      assert(highBits < 8);
-      m_highQCodeSize[highBits][lowBits] = m_highQCodeSize[highBits][16 + lowBits] = size;
-  //    for (int k = 0; k < 3; k++)
-//        m_highQCode[highBits][k][lowBits] = m_highQCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
+//      assert(size <= 24);
+      assert(valueBits > 0);
+      int highBits = valueBits - 1;
+      int lowBits = i >> 4;
+      m_simdCodeSize[highBits][lowBits] = m_simdCodeSize[highBits][16 + lowBits] = size;
+//      for (int k = 0; k < 3; k++)
+//        m_simdCode[highBits][k][lowBits] = m_simdCode[highBits][k][16 + lowBits] = (code >> (k * 8)) & 0xff;
     }
   }
 
@@ -538,8 +522,8 @@ static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu
 //template<> static int lookupAcHuffmanCodeSizes<2, 5, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 6, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 6, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
-template<> static int lookupAcHuffmanCodeSizes<2, 7, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
-template<> static int lookupAcHuffmanCodeSizes<2, 7, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
+template<> static int lookupAcHuffmanCodeSizes<2, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
+template<> static int lookupAcHuffmanCodeSizes<2, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::Low>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,

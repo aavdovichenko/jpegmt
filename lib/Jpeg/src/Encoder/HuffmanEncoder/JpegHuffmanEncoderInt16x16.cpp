@@ -63,7 +63,7 @@ FORCE_INLINE uint64_t getAcMask<16>(const int16_t* block, int16_t* dst)
 }
 
 template <>
-FORCE_INLINE static uint64_t extract8BitAc<32>(const int16_t* block, int8_t* ac8bit)
+FORCE_INLINE uint64_t extract8BitAc<32>(const int16_t* block, int8_t* ac8bit)
 {
   using namespace Platform::Cpu;
   typedef SIMD<int16_t, 16> Simd16;
@@ -99,13 +99,13 @@ FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues(Platfor
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues<32, 0>(Platform::Cpu::SIMD<int8_t, 32>::Type indices, Platform::Cpu::SIMD<int8_t, 32>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues<32, 0>(Platform::Cpu::SIMD<int8_t, 32>::Type indices, Platform::Cpu::SIMD<int8_t, 32>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 32>::zero(), Platform::Cpu::SIMD<int8_t, 32>::populate(0x10));
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues<32, 1>(Platform::Cpu::SIMD<int8_t, 32>::Type indices, Platform::Cpu::SIMD<int8_t, 32>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues<32, 1>(Platform::Cpu::SIMD<int8_t, 32>::Type indices, Platform::Cpu::SIMD<int8_t, 32>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 32>::populate(0x20), Platform::Cpu::SIMD<int8_t, 32>::populate(0x30));
 }
@@ -130,6 +130,49 @@ static Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcBitsAndMask(Platform::Cpu::
   Platform::Cpu::SIMD<int8_t, 32>::Type mask, bits = lookupAcBitsAndMask(indices, ac01, mask);
   (ac01 & mask).store(maskedac);
   return bits;
+}
+
+static Platform::Cpu::SIMD<int8_t, 32>::Type tailMaskTable[33] = {
+  Platform::Cpu::SIMD<int8_t, 32>::Type::populate(0),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<1, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<2, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<3, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<4, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<5, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<6, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<7, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<8, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<9, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<10, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<11, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<12, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<13, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<14, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<15, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<16, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<17, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<18, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<19, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<20, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<21, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<22, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<23, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<24, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<25, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<26, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<27, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<28, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<29, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<30, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<31, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 32>::Type::populate(-1),
+};
+
+template<>
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 32>::Type getTailMask<32>(int count)
+{
+  assert(count > 0 && count <= 32);
+  return tailMaskTable[count];
 }
 
 template <>

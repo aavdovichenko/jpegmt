@@ -487,7 +487,7 @@ FORCE_INLINE static typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type lookup
 
   return bits;
 }
-
+/*
 template <int SimdBytes>
 FORCE_INLINE static typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type lookupAcBitsAndMask(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type ac,
   int8_t* maskedac, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type highBitMask)
@@ -496,7 +496,7 @@ FORCE_INLINE static typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type lookup
   (ac & mask).store(maskedac);
   return bits;
 }
-
+*/
 template <int SimdBytes, int wordIndex>
 FORCE_INLINE static typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type lookupAcValues(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type indices, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type ac)
 {
@@ -519,7 +519,7 @@ FORCE_INLINE static typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type lookup
     aci |= lookupAcValues<SimdBytes, w0 + 3>(indices, Simd::load(ac + (w0 + 3) * SimdBytes));
   return aci;
 }
-
+/*
 template <int SimdBytes, int minAcIndex, int maxAcIndex>
 static void lookupAcCodeIndices(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type indices, const int8_t* ac,
   typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type zeroes, uint8_t* codeIndices, uint8_t* maskedac)
@@ -532,48 +532,25 @@ static void lookupAcCodeIndices(typename Platform::Cpu::SIMD<int8_t, SimdBytes>:
   (aci & mask).store((int8_t*)maskedac);
   (bits | (zeroes << 4)).store((int8_t*)codeIndices);
 }
-
-template<int SimdBytes, int indexBits, bool haveUnused>
-FORCE_INLINE static int lookupAcHuffmanCodeSizes(const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type codeIndices,
-  const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type highBitsMask,
-  const typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type usedMask, const int8_t (*sizeTable)[32], uint8_t* codeSizeSum2, uint8_t* codeSizesSum8)
+*/
+template<int SimdBytes, bool haveUnused>
+FORCE_INLINE static int lookupAcHuffmanCodeSizes(typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type bits,
+  typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type zeroes, typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type usedMask,
+  const int8_t (*sizeTable)[32], uint8_t* codeSizeSum2, uint8_t* codeSizesSum8)
 {
   using namespace Platform::Cpu;
   typedef SIMD<int8_t, SimdBytes> Simd;
-  typedef SIMD<uint16_t, SimdBytes / 2> Simd16;
-  typedef SIMD<uint64_t, SimdBytes / 8> Simd64;
   typedef typename Simd::Type SimdType;
-  typedef typename Simd16::Type Simd16Type;
-  typedef typename Simd64::Type Simd64Type;
+  typedef typename SIMD<uint16_t, SimdBytes / 2>::Type Simd16Type;
+  typedef typename SIMD<uint64_t, SimdBytes / 8>::Type Simd64Type;
 
-  SimdType highBits = codeIndices & highBitsMask;
-  SimdType highBitsStep = Simd::populate(0x10);
-  SimdType tableHighBits = highBitsStep; // 0x10
-  SimdType sizes = Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[0])) & (highBits == Simd::zero()).mask();
-  if (indexBits > 4)
-    sizes |= Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[1])) & (highBits == tableHighBits).mask();
-  if (indexBits > 5)
-  {
-    SimdType tableHighBits2 = tableHighBits + highBitsStep; // 0x20
-    tableHighBits = tableHighBits2 + highBitsStep;          // 0x30
-    sizes |= (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[2])) & (highBits == tableHighBits2).mask()) |
-             (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[3])) & (highBits == tableHighBits).mask());
-  }
-  SimdType maxBitsPerInt64; // 64 (0x40)
-  if (indexBits > 6)
-  {
-    SimdType tableHighBits4 = tableHighBits + highBitsStep;  // 0x40
-    SimdType tableHighBits5 = tableHighBits4 + highBitsStep; // 0x50
-    SimdType tableHighBits6 = tableHighBits5 + highBitsStep; // 0x60
-    SimdType tableHighBits7 = tableHighBits6 + highBitsStep; // 0x70
-    sizes |= (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[4])) & (highBits == tableHighBits4).mask()) |
-             (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[5])) & (highBits == tableHighBits5).mask()) |
-             (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[6])) & (highBits == tableHighBits6).mask()) |
-             (Simd::lookup4BitKeyValues(codeIndices, Simd::load(sizeTable[7])) & (highBits == tableHighBits7).mask());
-    maxBitsPerInt64 = tableHighBits4;
-  }
-  else
-    maxBitsPerInt64 = Simd::carryUnsafeLeftShift(highBitsStep, 2);
+  SimdType sizes = (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[0])) & (bits == Simd::populate(1)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[1])) & (bits == Simd::populate(2)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[2])) & (bits == Simd::populate(3)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[3])) & (bits == Simd::populate(4)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[4])) & (bits == Simd::populate(5)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[5])) & (bits == Simd::populate(6)).mask()) |
+                   (Simd::lookup4BitKeyValues(zeroes, Simd::load(sizeTable[6])) & (bits == Simd::populate(7)).mask());
 
   if (haveUnused)
     sizes &= usedMask;
@@ -583,6 +560,7 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const typename Platform::Cpu::S
   int codesPerInt64 = 2;
   SimdType sizeSum = sizes + SimdType{byteOrder == LittleEndian ? Simd64Type{sizes} >> 8 : Simd64Type{sizes} << 8};
   sizeSum += SimdType{byteOrder == LittleEndian ? Simd64Type{sizeSum} >> 16 : Simd64Type{sizeSum} << 16};
+  SimdType maxBitsPerInt64 = Simd::populate(64);
   if ((sizeSum < maxBitsPerInt64).allTrue())
     codesPerInt64 = 4;
   sizeSum += SimdType{byteOrder == LittleEndian ? Simd64Type{sizeSum} >> 32 : Simd64Type{sizeSum} << 32};
@@ -591,6 +569,13 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const typename Platform::Cpu::S
 
   sizeSum.store((int8_t*)codeSizesSum8);
   return codesPerInt64;
+}
+
+template<int SimdBytes> 
+FORCE_INLINE typename Platform::Cpu::SIMD<int8_t, SimdBytes>::Type getTailMask(int count)
+{
+  typedef Platform::Cpu::SIMD<int8_t, SimdBytes> Simd;
+  return (Simd::counter() < Simd::populate(count)).mask();
 }
 
 template<int SimdBytes, int minAcIndex, int maxAcIndex, bool haveUnused>
@@ -608,7 +593,7 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const HuffmanEncoder::LookupTab
   SimdType usedMask;
   if (haveUnused)
   {
-    usedMask = (Simd::counter() < Simd::populate(count)).mask(); // TODO: load from lookup table: usedMask = usedMaskTable[count > SimdBytes ? SimdBytes : count]
+    usedMask = getTailMask<SimdBytes>(count);
     zeroes &= usedMask;
     bits &= usedMask;
     aci &= usedMask;
@@ -616,33 +601,15 @@ FORCE_INLINE static int lookupAcHuffmanCodeSizes(const HuffmanEncoder::LookupTab
 
   (aci & mask).store((int8_t*)maskedac);
   (bits | Simd::carryUnsafeLeftShift(zeroes, 4)).store((int8_t*)codeIndices);
-/*
-  bits -= Simd::populate(1);
-  if (haveUnused)
-    bits &= usedMask;
 
-  int bitsBits = (bits < Simd::populate(4)).allTrue() ? 2 : 3;
-  int zeroesBits = 4;
-  if ((zeroes < Simd::populate(8)).allTrue())
-    zeroesBits = 3;
-//  if ((zeroes < Simd::populate(4)).allTrue())
-//    zeroesBits = 2;
-
-  const int8_t (*sizeTable)[32] = bitsBits < 3 ? table.m_lowQCodeSize : table.m_highQCodeSize;
-
-  if (bitsBits + zeroesBits <= 5)
-    return lookupAcHuffmanCodeSizes<SimdBytes, 5, haveUnused>(bits | Simd::carryUnsafeLeftShift(zeroes, bitsBits), highBitsMask, usedMask, sizeTable, codeSizeSum2, codeSizeSum8);
-  else if (bitsBits + zeroesBits <= 6)
-    return lookupAcHuffmanCodeSizes<SimdBytes, 6, haveUnused>(bits | Simd::carryUnsafeLeftShift(zeroes, bitsBits), highBitsMask, usedMask, sizeTable, codeSizeSum2, codeSizeSum8);
-  else*/
-    return lookupAcHuffmanCodeSizes<SimdBytes, 7, haveUnused>(bits | Simd::carryUnsafeLeftShift(zeroes, 3), highBitsMask, usedMask, table.m_highQCodeSize, codeSizeSum2, codeSizeSum8);
+  return lookupAcHuffmanCodeSizes<SimdBytes, haveUnused>(bits, zeroes, usedMask, table.m_simdCodeSize, codeSizeSum2, codeSizeSum8);
 }
 
 static FORCE_INLINE AcCode endOfBlockAcCode(const HuffmanEncoder::LookupTable& acTable)
 {
   return AcCode{acTable.m_endOfBlockCode, acTable.m_endOfBlockCodeSize};
 }
-
+/*
 static FORCE_INLINE void putEndOfBlockCode(const HuffmanEncoder::LookupTable& acTable, RegisterBitsBuffer<true>& bitsBuffer)
 {
   bitsBuffer.putBits(acTable.m_endOfBlockCode, acTable.m_endOfBlockCodeSize);
@@ -663,7 +630,7 @@ FORCE_INLINE void putMaskedAcCodes(const HuffmanEncoder::LookupTable& acTable, c
     bitsBuffer.putBits(acCode.code, acCode.size);
   }
 }
-
+*/
 FORCE_INLINE void putMaskedAcCodes(const HuffmanEncoder::LookupTable& acTable, const uint8_t* codeIndices, const uint8_t* maskedAc, int count, const int8_t* zeroes, RegisterBitsBuffer<true>& bitsBuffer)
 {
   for (int i = 0; i < count; i++)
@@ -727,14 +694,14 @@ static FORCE_INLINE void put8AcCodes(const HuffmanEncoder::LookupTable& acTable,
   assert((uint64_t)w < (1ull << sizeSum[0]));
   bitsBuffer.putBits(w, sizeSum[0]);
 }
-
+/*
 template <>
 FORCE_INLINE void putMaskedAcCodes<8, 16>(const HuffmanEncoder::LookupTable& acTable, const uint8_t* codeIndices, const uint8_t* maskedAc, const uint8_t* sizeSum, RegisterBitsBuffer<true>& bitsBuffer)
 {
   for (int i = 0; i < 16; i += 8)
     put8AcCodes(acTable, codeIndices + i, maskedAc + i, sizeSum + i, bitsBuffer);
 }
-
+*/
 template <>
 FORCE_INLINE void putMaskedAcCodes<8, 32>(const HuffmanEncoder::LookupTable& acTable, const uint8_t* codeIndices, const uint8_t* maskedAc, const uint8_t* sizeSum, RegisterBitsBuffer<true>& bitsBuffer)
 {

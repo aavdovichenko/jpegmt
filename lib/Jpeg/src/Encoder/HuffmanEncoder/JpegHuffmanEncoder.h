@@ -99,10 +99,8 @@ public:
       return m_sizeTable[index];
     }
 #endif
-//    alignas(32) int8_t m_lowQCodeSize[4][32] = {};
-//    alignas(32) int8_t m_lowQCode[4][3][32] = {};
-    alignas(32) int8_t m_highQCodeSize[8][32] = {};
-//    alignas(32) int8_t m_highQCode[8][3][32] = {};
+    alignas(32) int8_t m_simdCodeSize[7][32] = {};
+//    alignas(32) int8_t m_simdCode[8][3][32] = {};
     bool m_isValid = false;
 
     LookupTable();

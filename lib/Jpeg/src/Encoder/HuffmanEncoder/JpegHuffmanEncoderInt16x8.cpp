@@ -60,7 +60,7 @@ FORCE_INLINE uint64_t getAcMask<8>(const int16_t* block, int16_t* dst)
 }
 
 template <>
-FORCE_INLINE static uint64_t extract8BitAc<16>(const int16_t* block, int8_t* ac8bit)
+FORCE_INLINE uint64_t extract8BitAc<16>(const int16_t* block, int8_t* ac8bit)
 {
   typedef Platform::Cpu::SIMD<int16_t, 8> Simd16;
   typedef Platform::Cpu::SIMD<int8_t, 16> Simd8;
@@ -91,25 +91,25 @@ FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues(Platfor
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 0>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 0>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 16>::zero());
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 1>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 1>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 16>::populate(0x10));
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 2>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 2>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 16>::populate(0x20));
 }
 
 template <>
-FORCE_INLINE static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 3>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 3>(Platform::Cpu::SIMD<int8_t, 16>::Type indices, Platform::Cpu::SIMD<int8_t, 16>::Type ac)
 {
   return lookupAcValues(indices, ac, Platform::Cpu::SIMD<int8_t, 16>::populate(0x30));
 }
@@ -134,6 +134,32 @@ static Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcBitsAndMask(Platform::Cpu::
   Platform::Cpu::SIMD<int8_t, 16>::Type aci, mask, bits = lookupAcBitsAndMask(indices, ac0, ac1, aci, mask);
   (aci & mask).store(maskedac);
   return bits;
+}
+
+static Platform::Cpu::SIMD<int8_t, 16>::Type tailMaskTable[17] = {
+  Platform::Cpu::SIMD<int8_t, 16>::Type::populate(0),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<1, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<2, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<3, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<4, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<5, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<6, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<7, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<8, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<9, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<10, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<11, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<12, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<13, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<14, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<15, -1, 0>(),
+  Platform::Cpu::SIMD<int8_t, 16>::Type::populate(-1),
+};
+
+template<>
+FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type getTailMask<16>(int count)
+{
+  return tailMaskTable[count < 16 ? count : 16];
 }
 
 template <>
