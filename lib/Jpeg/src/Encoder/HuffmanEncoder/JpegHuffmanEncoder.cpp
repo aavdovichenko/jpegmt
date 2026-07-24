@@ -89,10 +89,9 @@ HuffmanEncoder::LookupTable::LookupTable(const HuffmanTable& huffmanTable, Type 
 
     setCode(i, code, size);
 //    assert(size <= 24 || valueBits >= 8);
-    if (type == Ac && valueBits < 8)
+    if (type == Ac && valueBits > 0 && valueBits < 8)
     {
 //      assert(size <= 24);
-      assert(valueBits > 0);
       int highBits = valueBits - 1;
       int lowBits = i >> 4;
       m_simdCodeSize[highBits][lowBits] = m_simdCodeSize[highBits][16 + lowBits] = size;

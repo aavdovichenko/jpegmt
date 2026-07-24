@@ -55,9 +55,8 @@ template <> void freeBitBufferImplementation<32>(uint64_t*)
 
 int HuffmanEncoderOptions::detectByteStuffingSimdLength(int lengthLimit)
 {
-  return std::min(
-    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(0, lengthLimit),
-    Platform::Cpu::SimdDetector<int64_t>::maxSimdLength(Platform::Cpu::SimdFeature::RevertByteOrder, lengthLimit / 8) * 8);
+  int int64SimdLength = Platform::Cpu::SimdDetector<int64_t>::maxSimdLength(Platform::Cpu::SimdFeature::RevertByteOrder, lengthLimit / 8);
+  return std::min(Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(0, lengthLimit), int64SimdLength > 1 ? int64SimdLength * 8 : 1);
 }
 
 }
