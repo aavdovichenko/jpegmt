@@ -67,6 +67,7 @@ list(APPEND JPEGMT_SOURCES
 )
 
 add_library(jpegmt STATIC ${JPEGMT_SOURCES})
+add_library(jpegmt_ssse3 OBJECT ${JPEGMT_SSSE3_SOURCES})
 add_library(jpegmt_sse41 OBJECT ${JPEGMT_SSE41_SOURCES})
 add_library(jpegmt_avx2 OBJECT ${JPEGMT_AVX2_SOURCES})
 
