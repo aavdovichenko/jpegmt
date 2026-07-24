@@ -1,5 +1,8 @@
 #include "JpegHuffmanEncoder.h"
 
+#include <cassert>
+#include <limits>
+
 #include <Helper/Platform/Cpu/cpu.h>
 #include <Helper/Platform/Cpu/intrinsics.h>
 #include <Helper/Platform/Cpu/simd.h>
