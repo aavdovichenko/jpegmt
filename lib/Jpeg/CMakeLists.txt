@@ -12,12 +12,15 @@ set(JPEGMT_SOURCES
     src/Encoder/EncoderBuffer/JpegEncoderBuffer.cpp
     src/Encoder/ForwardDct/JpegForwardDct.cpp
     src/Encoder/HuffmanEncoder/JpegHuffmanEncoder.cpp
-    src/Encoder/HuffmanEncoder/JpegHuffmanEncoderInt16x8.cpp
     src/Encoder/JpegQuantizer.cpp
     src/JpegDCT.cpp
     src/JpegFileFormat.cpp
     src/JpegThreadPool.cpp
     src/JpegWriter.cpp
+)
+
+set(JPEGMT_SSSE3_SOURCES
+    src/Encoder/HuffmanEncoder/JpegHuffmanEncoderInt16x8.cpp
 )
 
 set(JPEGMT_SSE41_SOURCES
@@ -69,15 +72,18 @@ add_library(jpegmt_avx2 OBJECT ${JPEGMT_AVX2_SOURCES})
 
 if (MSVC)
   set(COMPILER_OPTIONS -WX)
+  set(SSSE3_COMPILER_OPTIONS ${COMPILER_OPTIONS})
   set(SSE41_COMPILER_OPTIONS ${COMPILER_OPTIONS})
   set(AVX2_COMPILER_OPTIONS ${COMPILER_OPTIONS} -arch:AVX2)
 else()
   set(COMPILER_OPTIONS -Werror -Wno-ignored-attributes -std=c++17)
+  set(SSSE3_COMPILER_OPTIONS ${COMPILER_OPTIONS} -mssse3)
   set(SSE41_COMPILER_OPTIONS ${COMPILER_OPTIONS} -msse4.1)
   set(AVX2_COMPILER_OPTIONS ${COMPILER_OPTIONS} -mavx2)
 endif()
 
 target_compile_options(jpegmt PRIVATE ${COMPILER_OPTIONS})
+target_compile_options(jpegmt_ssse3 PRIVATE ${SSSE3_COMPILER_OPTIONS})
 target_compile_options(jpegmt_sse41 PRIVATE ${SSE41_COMPILER_OPTIONS})
 target_compile_options(jpegmt_avx2 PRIVATE ${AVX2_COMPILER_OPTIONS})
-target_link_libraries(jpegmt PRIVATE jpegmt_avx2 jpegmt_sse41)
+target_link_libraries(jpegmt PRIVATE jpegmt_avx2 jpegmt_ssse3 jpegmt_sse41)

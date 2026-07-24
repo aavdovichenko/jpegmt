@@ -24,7 +24,7 @@ win32-msvc* {
 }
 
 linux-g++* {
-  QMAKE_CXXFLAGS += -msse4.1 -mavx2 -Werror -Wno-ignored-attributes
+  QMAKE_CXXFLAGS += -mssse3 -msse4.1 -mavx2 -Werror -Wno-ignored-attributes
 }
 
 ROOT_DIR = ../..

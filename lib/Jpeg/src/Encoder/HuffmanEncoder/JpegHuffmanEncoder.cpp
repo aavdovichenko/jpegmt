@@ -506,13 +506,13 @@ FORCE_INLINE uint64_t getAcMask<1>(const int16_t* block, int16_t* dst)
 }
 
 template <>
-static uint64_t extract8BitAc<2>(const int16_t*, int8_t*)
+uint64_t extract8BitAc<2>(const int16_t*, int8_t*)
 {
   return 0xffffffffffffffffull;
 }
 
 template <>
-static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu::SIMD<int8_t, 2>::Type&)
+Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu::SIMD<int8_t, 2>::Type&)
 {
   return Platform::Cpu::SIMD<int8_t, 2>::zero();
 }
@@ -521,8 +521,8 @@ static Platform::Cpu::SIMD<int8_t, 2>::Type lookupAcBitsAndMask<2>(Platform::Cpu
 //template<> static int lookupAcHuffmanCodeSizes<2, 5, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 6, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
 //template<> static int lookupAcHuffmanCodeSizes<2, 6, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
-template<> static int lookupAcHuffmanCodeSizes<2, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
-template<> static int lookupAcHuffmanCodeSizes<2, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
+template<> int lookupAcHuffmanCodeSizes<2, true>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t (*)[32], uint8_t*, uint8_t*) { return 0; }
+template<> int lookupAcHuffmanCodeSizes<2, false>(const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const Platform::Cpu::SIMD<int8_t, 2>::Type, const int8_t(*)[32], uint8_t*, uint8_t*) { return 0; }
 
 template <>
 int64_t HuffmanEncoder::encodeBlocksImplementation<1, HuffmanEncoder::Low>(const int16_t* block, const int* mcuComponents, int mcuBlockCount,

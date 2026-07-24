@@ -1,5 +1,7 @@
 #include "JpegHuffmanEncoderTemplates.h"
 
+#include <algorithm>
+
 namespace Jpeg
 {
 #if defined(PLATFORM_CPU_FEATURE_INT16x16)
@@ -215,7 +217,9 @@ template<> static void lookupAcCodeHighIndices<32>(const Platform::Cpu::SIMD<int
 
 int HuffmanEncoderOptions::detectSimdLength(int lengthLimit)
 {
-  return Platform::Cpu::SimdDetector<int16_t>::maxSimdLength(0, lengthLimit);
+  return std::max(std::min(
+    Platform::Cpu::SimdDetector<int16_t>::maxSimdLength(Platform::Cpu::SimdFeature::Abs, lengthLimit),
+    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(Platform::Cpu::SimdFeature::Lookup4BitKeys, lengthLimit) / 2), 1);
 }
 
 }
