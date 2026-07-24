@@ -16,7 +16,7 @@ Encoder::Encoder(const std::vector<QuantizationTable>& quantizationTables, const
   m_quantizationTables(quantizationTables), m_componentQuantizationTableIndices(componentQuantizationTableIndices),
   m_huffmanEncoders(huffmanEncoders)
 {
-  for (int i = 0; i < componentHuffmanEncoderIndices.size(); i++)
+  for (size_t i = 0; i < componentHuffmanEncoderIndices.size(); i++)
     m_componentHuffmanEncoders.push_back(&m_huffmanEncoders[componentHuffmanEncoderIndices.at(i)]);
 
   for (size_t i = 0; i < m_quantizationTables.size(); i++)

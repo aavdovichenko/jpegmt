@@ -1,5 +1,6 @@
 #include "JpegHuffmanEncoder.h"
 
+#include <algorithm>
 #include <cassert>
 #include <limits>
 
@@ -376,7 +377,7 @@ RunsLookupTable<Bits>::RunsLookupTable()
     }
   }
 
-  for(int i = 0; i < 64; i++)
+  for(size_t i = 0; i < 64; i++)
   {
     ValueType offset = 0;
     for (int j = 0; j < sizeof(ValueType); j++)
