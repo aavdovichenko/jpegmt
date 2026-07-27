@@ -113,47 +113,48 @@ FORCE_INLINE Platform::Cpu::SIMD<int8_t, 32>::Type lookupAcValues<32, 1>(Platfor
   return lookupAcValues(indicesLowBits, indicesHighBits, ac, Platform::Cpu::SIMD<int8_t, 32>::populate(0x20), Platform::Cpu::SIMD<int8_t, 32>::populate(0x30));
 }
 
-static Platform::Cpu::SIMD<int8_t, 32>::Type tailMaskTable[33] = {
-  Platform::Cpu::SIMD<int8_t, 32>::Type::populate(0),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<1, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<2, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<3, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<4, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<5, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<6, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<7, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<8, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<9, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<10, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<11, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<12, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<13, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<14, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<15, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<16, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<17, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<18, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<19, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<20, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<21, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<22, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<23, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<24, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<25, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<26, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<27, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<28, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<29, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<30, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::createWith2Runs<31, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 32>::Type::populate(-1),
+// TODO: big endian
+alignas(32) const int8_t tailMaskTable[33][32] = {
+  {0},
+  {-1},
+  {-1, -1},
+  {-1, -1, -1},
+  {-1, -1, -1, -1},
+  {-1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 };
 
 template<>
 FORCE_INLINE Platform::Cpu::SIMD<int8_t, 32>::Type getTailMask<32>(int count)
 {
   assert(count > 0 && count <= 32);
-  return tailMaskTable[count];
+  return Platform::Cpu::SIMD<int8_t, 32>::load(tailMaskTable[count]);
 }
 
 template <>
@@ -219,7 +220,7 @@ int HuffmanEncoderOptions::detectSimdLength(int lengthLimit)
 {
   return std::max(std::min(
     Platform::Cpu::SimdDetector<int16_t>::maxSimdLength(Platform::Cpu::SimdFeature::Abs, lengthLimit),
-    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(Platform::Cpu::SimdFeature::Lookup4BitKeys, lengthLimit) / 2), 1);
+    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(Platform::Cpu::SimdFeature::Lookup4BitKeys, 2 * lengthLimit) / 2), 1);
 }
 
 }

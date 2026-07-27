@@ -118,30 +118,31 @@ FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type lookupAcValues<16, 3>(Platfor
   return lookupAcValues(indicesLowBits, indicesHighBits, ac, Platform::Cpu::SIMD<int8_t, 16>::populate(0x30));
 }
 
-static Platform::Cpu::SIMD<int8_t, 16>::Type tailMaskTable[17] = {
-  Platform::Cpu::SIMD<int8_t, 16>::Type::populate(0),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<1, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<2, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<3, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<4, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<5, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<6, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<7, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<8, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<9, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<10, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<11, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<12, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<13, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<14, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::createWith2Runs<15, -1, 0>(),
-  Platform::Cpu::SIMD<int8_t, 16>::Type::populate(-1),
+// TODO: big endian
+alignas(16) const int8_t tailMaskTable[17][16] = {
+  {0},
+  {-1},
+  {-1, -1},
+  {-1, -1, -1},
+  {-1, -1, -1, -1},
+  {-1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+  {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 };
 
 template<>
 FORCE_INLINE Platform::Cpu::SIMD<int8_t, 16>::Type getTailMask<16>(int count)
 {
-  return tailMaskTable[count < 16 ? count : 16];
+  return Platform::Cpu::SIMD<int8_t, 16>::load(tailMaskTable[count < 16 ? count : 16]);
 }
 
 template <>
