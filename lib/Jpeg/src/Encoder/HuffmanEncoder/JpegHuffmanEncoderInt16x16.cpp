@@ -218,9 +218,10 @@ template<> static void lookupAcCodeHighIndices<32>(const Platform::Cpu::SIMD<int
 
 int HuffmanEncoderOptions::detectSimdLength(int lengthLimit)
 {
+  int int8LengthLimit = lengthLimit < std::numeric_limits<int>::max() / 2 ? lengthLimit * 2 : std::numeric_limits<int>::max();
   return std::max(std::min(
     Platform::Cpu::SimdDetector<int16_t>::maxSimdLength(Platform::Cpu::SimdFeature::Abs, lengthLimit),
-    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(Platform::Cpu::SimdFeature::Lookup4BitKeys, 2 * lengthLimit) / 2), 1);
+    Platform::Cpu::SimdDetector<int8_t>::maxSimdLength(Platform::Cpu::SimdFeature::Lookup4BitKeys, int8LengthLimit) / 2), 1);
 }
 
 }
