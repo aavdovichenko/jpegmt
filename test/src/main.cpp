@@ -36,7 +36,7 @@ protected:
     return m_threadPool.getThreadCount();
   }
 
-  void executeWorkers(const WorkerFunction& f, const std::vector< std::pair<int64_t, int64_t> >& ranges) override
+  void executeWorkers(WorkerFunction&& f, const std::vector< std::pair<int64_t, int64_t> >& ranges) override
   {
 #if 0
     for (size_t i = 0; i < ranges.size(); i++)
@@ -47,10 +47,10 @@ protected:
         });
     }
 #else
-    m_threadPool.setCommonThreadFunction([f](const void* data)
+    m_threadPool.setCommonThreadFunction([wf = std::move(f)](const void* data)
       {
         ThreadData* threadData = (ThreadData*)data;
-        f(threadData->m_threadIndex, threadData->m_threadRangeMin, threadData->m_threadRangeMax);
+        wf(threadData->m_threadIndex, threadData->m_threadRangeMin, threadData->m_threadRangeMax);
       });
 
     if (m_threadData.size() < ranges.size())

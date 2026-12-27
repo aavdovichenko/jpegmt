@@ -17,18 +17,35 @@ int ThreadPool::computeThreadCount(int64_t workItemCount) const
   return nThreads;
 }
 
+bool ThreadPool::executeParallel(WorkerFunction&& f, int64_t workItemCount)
+{
+  int nThreads = computeThreadCount(workItemCount);
+  if (nThreads <= 0)
+    return false;
+
+  executeWorkers(std::move(f), createWorkerRanges(workItemCount, nThreads));
+  return true;
+}
+
 bool ThreadPool::executeParallel(const WorkerFunction& f, int64_t workItemCount)
 {
   int nThreads = computeThreadCount(workItemCount);
   if (nThreads <= 0)
     return false;
 
+  WorkerFunction wf = f;
+  executeWorkers(std::move(wf), createWorkerRanges(workItemCount, nThreads));
+  return true;
+}
+
+std::vector<std::pair<int64_t, int64_t>> Jpeg::ThreadPool::createWorkerRanges(int64_t workItemCount, int nThreads)
+{
   int64_t itemsPerThread = workItemCount / nThreads;
   int64_t itemsLeft = workItemCount % nThreads;
   std::vector< std::pair<int64_t, int64_t> > ranges(nThreads);
 
   int64_t nextItem = 0;
-  for(int i = 0; i < nThreads; i++)
+  for (int i = 0; i < nThreads; i++)
   {
     int64_t firstItem = nextItem;
     nextItem += itemsPerThread + (i < itemsLeft ? 1 : 0);
@@ -36,8 +53,8 @@ bool ThreadPool::executeParallel(const WorkerFunction& f, int64_t workItemCount)
     ranges[i] = std::make_pair(firstItem, nextItem - 1);
   }
 
-  executeWorkers(f, ranges);
-  return true;
+  return ranges;
 }
+
 
 }

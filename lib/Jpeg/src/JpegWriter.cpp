@@ -353,7 +353,7 @@ bool Writer::compressAndWrite(const ImageMetaData& imageMetaData, const uint8_t*
     };
 
   if (m_threadPool && nThreads > 1)
-    m_threadPool->executeParallel(worker, bufferCount);
+    m_threadPool->executeParallel(std::move(worker), bufferCount);
   else
     worker(0, 0, bufferCount - 1);
 
